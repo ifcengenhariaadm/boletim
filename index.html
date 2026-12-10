@@ -188,7 +188,6 @@
   .sync-status.ok{color:#2e7d32;}
   .sync-status.pend{color:#b26a00;}
   .sync-status.off{color:var(--texto-suave);}
-  .sign-pad{border:1.5px solid var(--cinza-borda);border-radius:12px;background:#fff;touch-action:none;width:100%;height:160px;}
   .sign-actions{display:flex;gap:10px;margin-top:8px;}
   .btn-sec{flex:1;background:#f0f1f3;border:1px solid var(--cinza-borda);border-radius:10px;padding:11px;font-weight:700;color:var(--texto-suave);}
   .footer-bar{
@@ -454,21 +453,6 @@
     </div>
   </div>
 
-  <!-- ASSINATURA -->
-  <div class="card">
-    <div class="card-head" data-toggle>
-      <span class="emoji">✍️</span>
-      <span class="title">Assinatura do Encarregado</span>
-      <span class="chev">▼</span>
-    </div>
-    <div class="card-body">
-      <p class="hint" style="margin-top:0">Assine com o dedo na tela abaixo.</p>
-      <canvas class="sign-pad" id="signPad"></canvas>
-      <div class="sign-actions">
-        <button type="button" class="btn-sec" id="limparAssinatura">🗑️ Limpar assinatura</button>
-      </div>
-    </div>
-  </div>
 
   <div style="text-align:center;">
     <button type="button" class="btn-sec" id="btnNovo" style="max-width:280px;">🔄 Começar novo boletim (limpar tudo)</button>
@@ -508,7 +492,7 @@
     <h2>❓ Como usar</h2>
     <div class="step"><div class="n">1</div><p>Preencha as informações do dia tocando em cada quadro. Toque no título de uma seção para abrir ou fechar ela.</p></div>
     <div class="step"><div class="n">2</div><p>Na seção <b>9. Fotos</b>, tire a foto na hora ou escolha da galeria. Se aparecer o microfone 🎤, você pode falar em vez de digitar.</p></div>
-    <div class="step"><div class="n">3</div><p>Assine no quadro branco e toque no botão vermelho <b>GERAR PDF</b>.</p></div>
+    <div class="step"><div class="n">3</div><p>No final, toque no botão vermelho <b>GERAR PDF</b>.</p></div>
     <div class="step"><div class="n">4</div><p>O PDF e as fotos são guardados sozinhos no arquivo da IFC. Se estiver sem internet, o app guarda e envia quando o sinal voltar. Você também pode mandar o PDF pelo WhatsApp.</p></div>
     <div class="step"><div class="n">5</div><p>Não se preocupe em perder o que já preencheu: o app salva sozinho no celular, mesmo se fechar sem querer.</p></div>
     <button type="button" class="close-btn" id="fecharAjuda">Entendi</button>
@@ -943,8 +927,7 @@ let state = {
   equipOperacao:'', equipParados:'',
   impedimentos:'', fiscalizacao:'', seguranca:'', observacoes:'',
   fotos:{foto1:null},
-  fotosExtras:[],
-  assinatura:null
+  fotosExtras:[]
 };
 const FOTO_LABELS = { foto1:'Foto 1 – Frente da obra' };
 const MAX_FOTOS_EXTRAS = 12;
@@ -1230,39 +1213,6 @@ $('addExtra').addEventListener('click', ()=>{
   inp.click();
 });
 
-/* ---------- assinatura ---------- */
-const canvas = $('signPad');
-let ctx, drawing=false, hasSignature=false;
-function setupCanvas(){
-  const ratio = window.devicePixelRatio||1;
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width*ratio; canvas.height = rect.height*ratio;
-  ctx = canvas.getContext('2d');
-  ctx.scale(ratio,ratio);
-  ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.strokeStyle='#1c1c1c';
-  if(state.assinatura){
-    const img = new Image();
-    img.onload=()=>ctx.drawImage(img,0,0,rect.width,rect.height);
-    img.src = state.assinatura;
-  }
-}
-function pos(e){
-  const rect = canvas.getBoundingClientRect();
-  const t = e.touches ? e.touches[0] : e;
-  return {x: t.clientX-rect.left, y: t.clientY-rect.top};
-}
-function start(e){ drawing=true; hasSignature=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); e.preventDefault(); }
-function move(e){ if(!drawing) return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); }
-function end(){ if(!drawing) return; drawing=false; state.assinatura = canvas.toDataURL('image/png'); autosave(); }
-canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
-canvas.addEventListener('touchstart', start, {passive:false}); canvas.addEventListener('touchmove', move, {passive:false}); canvas.addEventListener('touchend', end);
-$('limparAssinatura').addEventListener('click', ()=>{
-  const rect = canvas.getBoundingClientRect();
-  ctx.clearRect(0,0,rect.width,rect.height);
-  state.assinatura=null; hasSignature=false; autosave();
-});
-window.addEventListener('resize', setupCanvas);
-
 /* ---------- autosave ---------- */
 let saveTimer=null;
 function autosave(){
@@ -1282,7 +1232,6 @@ function updateProgress(){
   total++; if(totalEquipe()>0) preench++;
   total++; if(state.servicos.length>0 && state.servicos[0].servico) preench++;
   total++; if(Object.values(state.fotos).some(v=>v)) preench++;
-  total++; if(state.assinatura) preench++;
   const pct = Math.round(preench/total*100);
   $('progressBar').style.width = pct+'%';
   $('topSub').textContent = pct>=90 ? 'Quase pronto! 🎉' : ('Progresso: '+pct+'% preenchido');
@@ -1311,7 +1260,6 @@ function applyStateToForm(){
   renderServicos();
   renderFotosPrincipais();
   renderFotosExtras();
-  setupCanvas();
   updateProgress();
 }
 
@@ -1320,6 +1268,7 @@ function migrarRascunho(s){
     s.equipe = [{funcao:'', quantidade: parseInt(s.efetivo,10)||1}];
   }
   delete s.efetivo;
+  delete s.assinatura;
   const fotos = s.fotos || {};
   const antigas = ['foto2','foto3','foto4'].filter(k=>fotos[k]).map(k=>({data:fotos[k], legenda:''}));
   const extras = antigas.concat((s.fotosExtras||[]).map(f => typeof f==='string' ? {data:f, legenda:''} : f));
@@ -1338,7 +1287,7 @@ function novoBoletim(manterConfig){
     equipOperacao:'', equipParados:'',
     impedimentos:'', fiscalizacao:'', seguranca:'', observacoes:'',
     fotos:{foto1:null},
-    fotosExtras:[], assinatura:null
+    fotosExtras:[]
   };
   safeRemove('boletim_rascunho');
   applyStateToForm();
@@ -1499,16 +1448,10 @@ async function gerarPDF(){
   y = sectionTitle(doc, y+4, '8. OBSERVAÇÕES DO ENCARREGADO');
   y = addWrappedText(doc, state.observacoes, 14, y, 182, 5);
 
-  // assinatura
-  if(y>250){ doc.addPage(); y=15; }
-  y+=10;
-  if(state.assinatura){
-    doc.addImage(state.assinatura, 'PNG', 14, y, 60, 25);
-    y+=27;
-  }
-  doc.setDrawColor(150,150,150); doc.line(14,y,90,y); y+=5;
+  if(y>270){ doc.addPage(); y=15; }
+  y+=8;
   doc.setFontSize(9.5); doc.setTextColor(90,90,90);
-  doc.text('Assinatura do Encarregado: '+state.encarregado, 14, y);
+  doc.text('Preenchido por: '+state.encarregado+' (encarregado)', 14, y);
   y+=5;
   doc.text('Documento gerado em '+ new Date().toLocaleString('pt-BR'), 14, y);
 
