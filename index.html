@@ -97,7 +97,7 @@
   .card.collapsed .card-body{display:none;}
   label{display:block;font-weight:600;font-size:14px;color:var(--texto-suave);margin:12px 0 6px;}
   label:first-child{margin-top:0;}
-  input[type=text],input[type=number],input[type=date],textarea,select{
+  input[type=text],input[type=password],input[type=number],input[type=date],textarea,select{
     width:100%;
     border:1.5px solid var(--cinza-borda);
     border-radius:10px;
@@ -151,6 +151,13 @@
     flex:1;text-align:center;font-size:26px;font-weight:800;color:var(--verde);
     border:1.5px solid var(--cinza-borda);border-radius:10px;padding:8px;background:#fbfbfc;
   }
+  .stepper.small button{width:42px;height:42px;font-size:20px;border-radius:10px;}
+  .stepper.small .val{font-size:19px;padding:7px;}
+  .equipe-total{
+    margin:10px 0 4px;background:var(--verde-bg);border-radius:10px;padding:11px 14px;
+    font-size:15px;color:var(--verde);font-weight:700;text-align:center;
+  }
+  .equipe-total b{font-size:19px;}
   .toggle-group{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
   .toggle-group.tres{grid-template-columns:1fr 1fr 1fr 1fr;}
   .toggle-opt{
@@ -173,7 +180,14 @@
   .foto-slot .plus{font-size:30px;}
   .foto-slot input[type=file]{position:absolute;inset:0;opacity:0;}
   .foto-slot .txt{font-size:12px;font-weight:600;margin-top:4px;}
+  .foto-grid.unica{grid-template-columns:1fr;max-width:260px;margin:0 auto;}
   .extras-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .extra-item{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .extra-item input.legenda{font-size:14px;padding:9px 10px;}
+  .sync-status{font-size:12px;text-align:center;margin-top:5px;font-weight:600;}
+  .sync-status.ok{color:#2e7d32;}
+  .sync-status.pend{color:#b26a00;}
+  .sync-status.off{color:var(--texto-suave);}
   .sign-pad{border:1.5px solid var(--cinza-borda);border-radius:12px;background:#fff;touch-action:none;width:100%;height:160px;}
   .sign-actions{display:flex;gap:10px;margin-top:8px;}
   .btn-sec{flex:1;background:#f0f1f3;border:1px solid var(--cinza-borda);border-radius:10px;padding:11px;font-weight:700;color:var(--texto-suave);}
@@ -236,7 +250,10 @@
       <h1>🗒️ Boletim Diário – Obra</h1>
       <div class="sub" id="topSub">Preencha os campos abaixo</div>
     </div>
-    <button class="icon-btn" id="btnAjuda" type="button">❓</button>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="btnConfig" type="button" aria-label="Configurar envio">⚙️</button>
+      <button class="icon-btn" id="btnAjuda" type="button" aria-label="Ajuda">❓</button>
+    </div>
   </div>
   <div class="progress-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
 </div>
@@ -261,20 +278,13 @@
       <label>Nome do Encarregado <span class="badge-req">*</span></label>
       <input type="text" id="encarregado" placeholder="Seu nome completo">
 
-      <div class="row2">
-        <div>
-          <label>Data</label>
-          <input type="date" id="data">
-        </div>
-        <div>
-          <label>Funcionários hoje</label>
-          <div class="stepper">
-            <button type="button" id="efetivoMenos">−</button>
-            <div class="val" id="efetivoVal">0</div>
-            <button type="button" id="efetivoMais">+</button>
-          </div>
-        </div>
-      </div>
+      <label>Data</label>
+      <input type="date" id="data">
+
+      <label>👷 Equipe de hoje (função e quantidade)</label>
+      <div id="equipeList"></div>
+      <button type="button" class="add-btn" id="addEquipe">➕ Adicionar outra função</button>
+      <div class="equipe-total">Total na obra hoje: <b id="efetivoVal">0</b> funcionário(s)</div>
 
       <label>Clima do dia</label>
       <div class="toggle-group tres" id="climaGroup">
@@ -436,11 +446,11 @@
       <span class="chev">▼</span>
     </div>
     <div class="card-body">
-      <p class="hint" style="margin-top:0">Toque no quadro para tirar foto ou escolher da galeria.</p>
-      <div class="foto-grid" id="fotoGridPrincipal"></div>
-      <label style="margin-top:16px;">Fotos extras (materiais, problemas, fiscalização...)</label>
+      <p class="hint" style="margin-top:0">Toque no quadro e escolha <b>tirar foto</b> ou <b>escolher da galeria</b>.</p>
+      <div class="foto-grid unica" id="fotoGridPrincipal"></div>
+      <label style="margin-top:16px;">Outras fotos do dia (escreva uma legenda em cada uma)</label>
       <div class="extras-list" id="fotoExtrasGrid"></div>
-      <button type="button" class="add-btn" id="addExtra">➕ Adicionar foto extra</button>
+      <button type="button" class="add-btn" id="addExtra">➕ Adicionar foto</button>
     </div>
   </div>
 
@@ -470,6 +480,25 @@
   <div class="wrap">
     <button type="button" class="btn-gerar" id="btnGerar">📄 GERAR PDF DO BOLETIM</button>
     <div class="autosave-msg" id="autosaveMsg">💾 Rascunho salvo automaticamente neste celular</div>
+    <div class="sync-status off" id="syncStatus"></div>
+  </div>
+</div>
+
+<!-- MODAL CONFIG ENVIO -->
+<div class="modal-bg hidden" id="modalConfig">
+  <div class="modal">
+    <h2>⚙️ Envio automático dos RDOs</h2>
+    <p style="font-size:14px;margin-top:0;">Quando ativado, cada PDF gerado (com as fotos) é guardado automaticamente no arquivo da IFC no GitHub, numa pasta separada por obra. <b>Essa configuração é feita uma vez só, pelo responsável.</b></p>
+    <label>Chave de acesso (token)</label>
+    <input type="password" id="cfgToken" placeholder="Cole aqui a chave github_pat_..." autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint">A chave fica salva só neste celular.</p>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button type="button" class="btn-sec" id="cfgTestar" style="flex:1;">🔌 Testar</button>
+      <button type="button" class="close-btn" id="cfgSalvar" style="flex:1;margin-top:0;">Salvar</button>
+    </div>
+    <button type="button" class="btn-sec" id="cfgEnviarPend" style="width:100%;margin-top:10px;">📤 Enviar RDOs pendentes agora</button>
+    <button type="button" class="btn-sec" id="cfgRemover" style="width:100%;margin-top:10px;">Desativar envio neste celular</button>
+    <button type="button" class="btn-sec" id="cfgFechar" style="width:100%;margin-top:10px;">Fechar</button>
   </div>
 </div>
 
@@ -478,9 +507,9 @@
   <div class="modal">
     <h2>❓ Como usar</h2>
     <div class="step"><div class="n">1</div><p>Preencha as informações do dia tocando em cada quadro. Toque no título de uma seção para abrir ou fechar ela.</p></div>
-    <div class="step"><div class="n">2</div><p>Tire as fotos do dia na seção <b>9. Fotos</b>. Se aparecer o microfone 🎤, você pode falar em vez de digitar.</p></div>
-    <div class="step"><div class="n">3</div><p>Assine no quadro branco e toque no botão laranja <b>GERAR PDF</b>.</p></div>
-    <div class="step"><div class="n">4</div><p>Envie o PDF gerado pelo WhatsApp para o responsável da obra.</p></div>
+    <div class="step"><div class="n">2</div><p>Na seção <b>9. Fotos</b>, tire a foto na hora ou escolha da galeria. Se aparecer o microfone 🎤, você pode falar em vez de digitar.</p></div>
+    <div class="step"><div class="n">3</div><p>Assine no quadro branco e toque no botão vermelho <b>GERAR PDF</b>.</p></div>
+    <div class="step"><div class="n">4</div><p>O PDF e as fotos são guardados sozinhos no arquivo da IFC. Se estiver sem internet, o app guarda e envia quando o sinal voltar. Você também pode mandar o PDF pelo WhatsApp.</p></div>
     <div class="step"><div class="n">5</div><p>Não se preocupe em perder o que já preencheu: o app salva sozinho no celular, mesmo se fechar sem querer.</p></div>
     <button type="button" class="close-btn" id="fecharAjuda">Entendi</button>
   </div>
@@ -908,21 +937,18 @@ const { jsPDF } = window.jspdf;
 
 /* ---------- estado ---------- */
 let state = {
-  obra:'', encarregado:'', data:'', efetivo:0, clima:'',
+  obra:'', encarregado:'', data:'', equipe:[], clima:'',
   servicos:[], previstos:'',
   matRecebidos:'', matUtilizados:'',
   equipOperacao:'', equipParados:'',
   impedimentos:'', fiscalizacao:'', seguranca:'', observacoes:'',
-  fotos:{foto1:null,foto2:null,foto3:null,foto4:null},
+  fotos:{foto1:null},
   fotosExtras:[],
   assinatura:null
 };
-const FOTO_LABELS = {
-  foto1:'Foto 1 – Visão geral da obra/frente',
-  foto2:'Foto 2 – Serviço em execução',
-  foto3:'Foto 3 – Detalhe do serviço/quantidade',
-  foto4:'Foto 4 – Situação final do dia'
-};
+const FOTO_LABELS = { foto1:'Foto 1 – Frente da obra' };
+const MAX_FOTOS_EXTRAS = 12;
+const FUNCOES_SUGESTOES = ['Pedreiro','Servente','Carpinteiro','Armador','Eletricista','Encanador','Pintor','Mestre de obras','Ajudante','Operador de máquina','Soldador','Gesseiro'];
 const SERVICOS_SUGESTOES = ['Alvenaria','Concretagem','Elétrica','Hidráulica','Pintura','Reboco','Terraplenagem','Fundação','Estrutura/Forma','Acabamento','Limpeza','Impermeabilização','Cobertura','Contrapiso'];
 
 const $ = id => document.getElementById(id);
@@ -982,10 +1008,56 @@ function bindText(id, key){
 ['obra','encarregado','previstos','matRecebidos','matUtilizados','equipOperacao','equipParados','impedimentos','fiscalizacao','seguranca','observacoes'].forEach(id=>bindText(id,id));
 $('data').addEventListener('input', ()=>{ state.data = $('data').value; autosave(); });
 
-/* ---------- efetivo stepper ---------- */
-function renderEfetivo(){ $('efetivoVal').textContent = state.efetivo; }
-$('efetivoMais').addEventListener('click', ()=>{ state.efetivo++; renderEfetivo(); autosave(); });
-$('efetivoMenos').addEventListener('click', ()=>{ if(state.efetivo>0) state.efetivo--; renderEfetivo(); autosave(); });
+/* ---------- equipe (função + quantidade) ---------- */
+function totalEquipe(){ return state.equipe.reduce((s,e)=>s+(parseInt(e.quantidade,10)||0),0); }
+function renderTotalEquipe(){ $('efetivoVal').textContent = totalEquipe(); }
+function renderEquipe(){
+  const list = $('equipeList');
+  list.innerHTML='';
+  state.equipe.forEach((e, idx)=>{
+    const div = document.createElement('div');
+    div.className='servico-item';
+    const chipsHtml = (e.funcao||'').trim()
+      ? `<span class="chip" data-idx="${idx}" data-funcao="">🔄 Trocar função</span>`
+      : FUNCOES_SUGESTOES.map(f=>`<span class="chip" data-idx="${idx}" data-funcao="${f}">${f}</span>`).join('');
+    div.innerHTML = `
+      <div class="servico-head"><b>Função ${idx+1}</b>${state.equipe.length>1?`<button type="button" class="remove-btn" data-idx="${idx}">✕ Remover</button>`:''}</div>
+      <input type="text" data-idx="${idx}" placeholder="Toque abaixo ou escreva" value="${escapeHtml(e.funcao)}">
+      <div class="chips">${chipsHtml}</div>
+      <label>Quantos?</label>
+      <div class="stepper small">
+        <button type="button" class="eq-menos" data-idx="${idx}">−</button>
+        <div class="val" id="eqVal${idx}">${e.quantidade}</div>
+        <button type="button" class="eq-mais" data-idx="${idx}">+</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+  list.querySelectorAll('input[type=text]').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ state.equipe[+inp.dataset.idx].funcao = inp.value; autosave(); });
+  });
+  list.querySelectorAll('.chip').forEach(c=>{
+    c.addEventListener('click', ()=>{ state.equipe[+c.dataset.idx].funcao = c.dataset.funcao; renderEquipe(); autosave(); });
+  });
+  list.querySelectorAll('.eq-mais, .eq-menos').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const item = state.equipe[+b.dataset.idx];
+      const q = parseInt(item.quantidade,10)||0;
+      item.quantidade = b.classList.contains('eq-mais') ? q+1 : Math.max(0, q-1);
+      $('eqVal'+b.dataset.idx).textContent = item.quantidade;
+      renderTotalEquipe(); autosave();
+    });
+  });
+  list.querySelectorAll('.remove-btn').forEach(b=>{
+    b.addEventListener('click', ()=>{ state.equipe.splice(+b.dataset.idx,1); renderEquipe(); autosave(); });
+  });
+  renderTotalEquipe();
+}
+$('addEquipe').addEventListener('click', ()=>{
+  state.equipe.push({funcao:'', quantidade:1});
+  renderEquipe(); autosave();
+  setTimeout(()=>{ const items=$('equipeList').querySelectorAll('.servico-item'); items[items.length-1].scrollIntoView({behavior:'smooth',block:'center'}); },50);
+});
 
 /* ---------- clima toggle ---------- */
 document.querySelectorAll('#climaGroup .toggle-opt').forEach(opt=>{
@@ -1095,11 +1167,10 @@ function renderFotosPrincipais(){
     const val = state.fotos[key];
     const slot = document.createElement('div');
     slot.className='foto-slot';
-    const numLabel = FOTO_LABELS[key].split('–')[0].trim();
     if(val){
-      slot.innerHTML = `<span class="lbl">${numLabel}</span><img src="${val}"><button type="button" class="rm" data-key="${key}">✕</button>`;
+      slot.innerHTML = `<span class="lbl">${FOTO_LABELS[key]}</span><img src="${val}"><button type="button" class="rm" data-key="${key}">✕</button>`;
     } else {
-      slot.innerHTML = `<div class="plus">📷</div><div class="txt">${FOTO_LABELS[key]}</div><input type="file" accept="image/*" capture="environment" data-key="${key}">`;
+      slot.innerHTML = `<div class="plus">📷</div><div class="txt">${FOTO_LABELS[key]}</div><div class="txt" style="font-weight:400;">Câmera ou galeria</div><input type="file" accept="image/*" data-key="${key}">`;
     }
     grid.appendChild(slot);
   });
@@ -1122,30 +1193,39 @@ function renderFotosPrincipais(){
 function renderFotosExtras(){
   const grid = $('fotoExtrasGrid');
   grid.innerHTML='';
-  state.fotosExtras.forEach((val, idx)=>{
-    const slot = document.createElement('div');
-    slot.className='foto-slot';
-    slot.innerHTML = `<span class="lbl">Extra ${idx+1}</span><img src="${val}"><button type="button" class="rm" data-idx="${idx}">✕</button>`;
-    grid.appendChild(slot);
+  state.fotosExtras.forEach((f, idx)=>{
+    const item = document.createElement('div');
+    item.className='extra-item';
+    item.innerHTML = `<div class="foto-slot"><span class="lbl">Foto ${idx+2}</span><img src="${f.data}"><button type="button" class="rm" data-idx="${idx}">✕</button></div>
+      <input type="text" class="legenda" data-idx="${idx}" placeholder="Legenda: o que mostra?" maxlength="80" value="${escapeHtml(f.legenda)}">`;
+    grid.appendChild(item);
   });
   grid.querySelectorAll('.rm').forEach(b=>{
     b.addEventListener('click', ()=>{ state.fotosExtras.splice(+b.dataset.idx,1); renderFotosExtras(); autosave(); });
   });
+  grid.querySelectorAll('input.legenda').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ state.fotosExtras[+inp.dataset.idx].legenda = inp.value; autosave(); });
+  });
 }
 $('addExtra').addEventListener('click', ()=>{
-  if(state.fotosExtras.length>=8){ toast('Máximo de 8 fotos extras.'); return; }
+  if(state.fotosExtras.length>=MAX_FOTOS_EXTRAS){ toast('Máximo de '+MAX_FOTOS_EXTRAS+' fotos.'); return; }
   const inp = document.createElement('input');
   inp.type='file';
   inp.setAttribute('accept','image/*');
-  inp.setAttribute('capture','environment');
+  inp.setAttribute('multiple','');
   inp.addEventListener('change', async ()=>{
-    if(!inp.files || !inp.files[0]) return;
+    if(!inp.files || !inp.files.length) return;
+    const arquivos = Array.from(inp.files).slice(0, MAX_FOTOS_EXTRAS - state.fotosExtras.length);
     toast('Processando foto...', 1200);
-    try{
-      const dataUrl = await compressImage(inp.files[0], 1000, 0.6);
-      state.fotosExtras.push(dataUrl);
-      renderFotosExtras(); autosave();
-    }catch(e){ toast('Não foi possível carregar a foto.'); }
+    for(const arq of arquivos){
+      try{
+        const dataUrl = await compressImage(arq, 1000, 0.6);
+        state.fotosExtras.push({data:dataUrl, legenda:''});
+      }catch(e){ toast('Não foi possível carregar uma das fotos.'); }
+    }
+    renderFotosExtras(); autosave();
+    const legendas = $('fotoExtrasGrid').querySelectorAll('input.legenda');
+    if(legendas.length) legendas[legendas.length-1].scrollIntoView({behavior:'smooth',block:'center'});
   });
   inp.click();
 });
@@ -1199,6 +1279,7 @@ function updateProgress(){
   const camposTexto = ['obra','encarregado','previstos','matRecebidos','matUtilizados','equipOperacao','equipParados','impedimentos','fiscalizacao','seguranca','observacoes'];
   camposTexto.forEach(c=>{ total++; if(state[c] && state[c].trim()) preench++; });
   total++; if(state.clima) preench++;
+  total++; if(totalEquipe()>0) preench++;
   total++; if(state.servicos.length>0 && state.servicos[0].servico) preench++;
   total++; if(Object.values(state.fotos).some(v=>v)) preench++;
   total++; if(state.assinatura) preench++;
@@ -1212,7 +1293,7 @@ function applyStateToForm(){
   $('obra').value = state.obra||'';
   $('encarregado').value = state.encarregado||'';
   $('data').value = state.data||hojeISO();
-  renderEfetivo();
+  renderEquipe();
   document.querySelectorAll('#climaGroup .toggle-opt').forEach(o=>{
     o.classList.toggle('active', o.dataset.clima===state.clima);
     o.classList.toggle('alerta', o.dataset.clima===state.clima && state.clima.includes('Parou'));
@@ -1234,16 +1315,29 @@ function applyStateToForm(){
   updateProgress();
 }
 
+function migrarRascunho(s){
+  if(!Array.isArray(s.equipe) || !s.equipe.length){
+    s.equipe = [{funcao:'', quantidade: parseInt(s.efetivo,10)||1}];
+  }
+  delete s.efetivo;
+  const fotos = s.fotos || {};
+  const antigas = ['foto2','foto3','foto4'].filter(k=>fotos[k]).map(k=>({data:fotos[k], legenda:''}));
+  const extras = antigas.concat((s.fotosExtras||[]).map(f => typeof f==='string' ? {data:f, legenda:''} : f));
+  s.fotos = {foto1: fotos.foto1 || null};
+  s.fotosExtras = extras.slice(0, MAX_FOTOS_EXTRAS);
+  return s;
+}
+
 function novoBoletim(manterConfig){
   const obra = manterConfig ? state.obra : '';
   const encarregado = manterConfig ? state.encarregado : '';
   state = {
-    obra, encarregado, data: hojeISO(), efetivo:0, clima:'',
+    obra, encarregado, data: hojeISO(), equipe:[{funcao:'', quantidade:1}], clima:'',
     servicos:[{servico:'',local:'',quantidade:''}], previstos:'',
     matRecebidos:'', matUtilizados:'',
     equipOperacao:'', equipParados:'',
     impedimentos:'', fiscalizacao:'', seguranca:'', observacoes:'',
-    fotos:{foto1:null,foto2:null,foto3:null,foto4:null},
+    fotos:{foto1:null},
     fotosExtras:[], assinatura:null
   };
   safeRemove('boletim_rascunho');
@@ -1269,7 +1363,7 @@ try{
     if(temConteudo){
       $('modalRascunho').classList.remove('hidden');
       $('rascunhoContinuar').addEventListener('click', ()=>{
-        state = Object.assign(state, parsed);
+        state = migrarRascunho(Object.assign(state, parsed));
         $('modalRascunho').classList.add('hidden');
         applyStateToForm();
       });
@@ -1351,9 +1445,18 @@ async function gerarPDF(){
   doc.setFont('helvetica','bold'); doc.text('Data:', 140, y); doc.setFont('helvetica','normal');
   doc.text(dataBR(state.data), 154, y); y+=6;
   doc.setFont('helvetica','bold'); doc.text('Efetivo:', 14, y); doc.setFont('helvetica','normal');
-  doc.text(String(state.efetivo)+' funcionário(s)', 32, y);
+  doc.text(totalEquipe()+' funcionário(s)', 32, y);
   doc.setFont('helvetica','bold'); doc.text('Clima:', 140, y); doc.setFont('helvetica','normal');
-  doc.text(state.clima||'—', 154, y); y+=10;
+  doc.text(state.clima||'—', 154, y); y+=6;
+  const equipeTxt = state.equipe
+    .filter(e=>(parseInt(e.quantidade,10)||0)>0)
+    .map(e=>parseInt(e.quantidade,10)+' '+((e.funcao||'').trim()||'(função não informada)'))
+    .join('   •   ');
+  if(equipeTxt){
+    doc.setFont('helvetica','bold'); doc.text('Equipe:', 14, y); doc.setFont('helvetica','normal');
+    y = addWrappedText(doc, equipeTxt, 32, y, 164, 5);
+  }
+  y+=4;
 
   y = sectionTitle(doc, y, '1. SERVIÇOS EXECUTADOS NO DIA');
   if(state.servicos.length===0){ y = addWrappedText(doc,'Nenhum serviço informado.',14,y,182,5); }
@@ -1412,7 +1515,10 @@ async function gerarPDF(){
   // fotos
   const todasFotos = [];
   Object.keys(FOTO_LABELS).forEach(k=>{ if(state.fotos[k]) todasFotos.push({label:FOTO_LABELS[k], data:state.fotos[k]}); });
-  state.fotosExtras.forEach((f,i)=> todasFotos.push({label:'Foto extra '+(i+1), data:f}));
+  state.fotosExtras.forEach((f,i)=>{
+    const leg = (f.legenda||'').trim();
+    todasFotos.push({label:'Foto '+(i+2)+(leg ? ' – '+leg : ''), data:f.data});
+  });
 
   if(todasFotos.length){
     doc.addPage();
@@ -1445,6 +1551,7 @@ async function gerarPDF(){
   const nomeArquivo = 'Boletim_'+(state.obra||'obra').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+(state.data||hojeISO())+'.pdf';
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const blob = doc.output('blob');
+  enfileirarRDO(blob).catch(()=>{});
 
   try{
     const file = new File([blob], nomeArquivo, {type:'application/pdf'});
@@ -1473,6 +1580,190 @@ async function gerarPDF(){
 }
 
 $('btnGerar').addEventListener('click', gerarPDF);
+
+/* ================= ENVIO AUTOMÁTICO PARA O GITHUB ================= */
+const GH = {owner:'ifcengenhariaadm', repo:'rdos', branch:'main'};
+const getToken = ()=> safeGet('boletim_gh_token')||'';
+
+function slug(s){
+  return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60) || 'sem_nome';
+}
+function semPrefixo(dataUrl){ return dataUrl.slice(dataUrl.indexOf(',')+1); }
+function blobParaBase64(blob){
+  return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(semPrefixo(r.result)); r.onerror=rej; r.readAsDataURL(blob); });
+}
+function utf8ParaBase64(txt){
+  const bytes = new TextEncoder().encode(txt);
+  let bin='';
+  for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+
+/* fila offline (IndexedDB): fotos não cabem no localStorage */
+function abrirDB(){
+  return new Promise((res,rej)=>{
+    const req = indexedDB.open('boletim_ifc',1);
+    req.onupgradeneeded = ()=> req.result.createObjectStore('fila',{keyPath:'id',autoIncrement:true});
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+async function filaOp(modo, fn){
+  const db = await abrirDB();
+  return new Promise((res,rej)=>{
+    const tx = db.transaction('fila', modo);
+    const r = fn(tx.objectStore('fila'));
+    tx.oncomplete = ()=>{ db.close(); res(r.result); };
+    tx.onerror = ()=>{ db.close(); rej(tx.error); };
+  });
+}
+const filaAdd = item => filaOp('readwrite', st=>st.add(item));
+const filaChaves = () => filaOp('readonly', st=>st.getAllKeys());
+const filaPegar = id => filaOp('readonly', st=>st.get(id));
+const filaRemover = id => filaOp('readwrite', st=>st.delete(id));
+
+async function enfileirarRDO(blob){
+  if(!getToken()) return;
+  const s = state;
+  const pasta = slug(s.obra)+'/'+s.data+'_'+slug(s.encarregado);
+  const fotos = [];
+  if(s.fotos.foto1) fotos.push({nome:'01_Frente_da_obra', legenda:'Frente da obra', data:s.fotos.foto1});
+  s.fotosExtras.forEach((f,i)=>{
+    const leg = (f.legenda||'').trim();
+    fotos.push({nome:String(i+2).padStart(2,'0')+(leg?'_'+slug(leg):''), legenda:leg, data:f.data});
+  });
+  const dados = {
+    obra:s.obra, encarregado:s.encarregado, data:s.data, clima:s.clima,
+    totalFuncionarios: totalEquipe(), equipe:s.equipe, servicos:s.servicos, previstos:s.previstos,
+    matRecebidos:s.matRecebidos, matUtilizados:s.matUtilizados,
+    equipOperacao:s.equipOperacao, equipParados:s.equipParados,
+    impedimentos:s.impedimentos, fiscalizacao:s.fiscalizacao, seguranca:s.seguranca, observacoes:s.observacoes,
+    fotos: fotos.map(f=>({arquivo:'fotos/'+f.nome+'.jpg', legenda:f.legenda})),
+    geradoEm: new Date().toISOString()
+  };
+  const arquivos = [
+    {path: pasta+'/RDO_'+slug(s.obra)+'_'+s.data+'.pdf', base64:null},
+    {path: pasta+'/dados.json', base64: utf8ParaBase64(JSON.stringify(dados,null,2))}
+  ].concat(fotos.map(f=>({path: pasta+'/fotos/'+f.nome+'.jpg', base64: semPrefixo(f.data)})));
+  const mensagem = 'RDO '+s.obra+' - '+dataBR(s.data)+' - '+s.encarregado;
+  arquivos[0].base64 = await blobParaBase64(blob);
+  await filaAdd({pasta, arquivos, mensagem, criado:Date.now()});
+  processarFila();
+}
+
+async function gh(metodo, caminho, corpo){
+  const headers = {'Authorization':'Bearer '+getToken(), 'Accept':'application/vnd.github+json'};
+  if(corpo) headers['Content-Type'] = 'application/json';
+  const resp = await fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo+caminho, {
+    method: metodo, headers, cache:'no-store', body: corpo ? JSON.stringify(corpo) : undefined
+  });
+  if(!resp.ok){ const err = new Error('GitHub '+resp.status); err.status = resp.status; throw err; }
+  return resp.status===204 ? null : resp.json();
+}
+async function listarPasta(path){
+  try{
+    const r = await gh('GET','/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref='+GH.branch);
+    return Array.isArray(r) ? r : [];
+  }catch(e){ if(e.status===404) return []; throw e; }
+}
+
+/* um commit por RDO; regerar o mesmo RDO substitui a pasta inteira */
+async function enviarPacote(item){
+  const blobs = [];
+  for(const a of item.arquivos){
+    const b = await gh('POST','/git/blobs',{content:a.base64, encoding:'base64'});
+    blobs.push({path:a.path, mode:'100644', type:'blob', sha:b.sha});
+  }
+  const novos = new Set(item.arquivos.map(a=>a.path));
+  const existentes = (await listarPasta(item.pasta)).concat(await listarPasta(item.pasta+'/fotos'));
+  const remover = existentes
+    .filter(e=>e.type==='file' && !novos.has(e.path))
+    .map(e=>({path:e.path, mode:'100644', type:'blob', sha:null}));
+  for(let tentativa=0; tentativa<3; tentativa++){
+    const ref = await gh('GET','/git/ref/heads/'+GH.branch);
+    const base = await gh('GET','/git/commits/'+ref.object.sha);
+    const arvore = await gh('POST','/git/trees',{base_tree:base.tree.sha, tree:blobs.concat(remover)});
+    const commit = await gh('POST','/git/commits',{message:item.mensagem, tree:arvore.sha, parents:[ref.object.sha]});
+    try{ await gh('PATCH','/git/refs/heads/'+GH.branch,{sha:commit.sha}); return; }
+    catch(e){ if(e.status!==422 || tentativa===2) throw e; }
+  }
+}
+
+function setStatus(txt, cls){ const el=$('syncStatus'); el.textContent=txt; el.className='sync-status '+cls; }
+async function atualizarStatusEnvio(){
+  if(!getToken()){ setStatus('', 'off'); return; }
+  let n=0; try{ n = (await filaChaves()).length; }catch(e){}
+  if(safeGet('boletim_envio_erro')==='auth') setStatus('⚠️ Chave de envio inválida ou vencida — avise o responsável', 'pend');
+  else if(n>0) setStatus('⏳ '+n+' RDO(s) guardado(s) no celular, aguardando internet para enviar', 'pend');
+  else if(safeGet('boletim_ultimo_envio')) setStatus('✅ Último RDO guardado no arquivo da IFC', 'ok');
+  else setStatus('☁️ Envio automático para o arquivo da IFC ativado', 'ok');
+}
+
+let enviando = false;
+async function processarFila(){
+  if(enviando) return;
+  if(!getToken()){ atualizarStatusEnvio(); return; }
+  enviando = true;
+  try{
+    const chaves = await filaChaves();
+    for(const id of chaves){
+      if(!navigator.onLine) break;
+      setStatus('📤 Enviando RDO para o arquivo da IFC...', 'pend');
+      const item = await filaPegar(id);
+      try{
+        await enviarPacote(item);
+        await filaRemover(id);
+        safeSet('boletim_ultimo_envio', item.mensagem);
+        safeRemove('boletim_envio_erro');
+      }catch(e){
+        if(e.status===401 || e.status===403 || e.status===404) safeSet('boletim_envio_erro','auth');
+        break;
+      }
+    }
+  }catch(e){}
+  enviando = false;
+  atualizarStatusEnvio();
+}
+
+window.addEventListener('online', processarFila);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') processarFila(); });
+setInterval(processarFila, 120000);
+processarFila();
+
+$('btnConfig').addEventListener('click', ()=>{ $('cfgToken').value = getToken(); $('modalConfig').classList.remove('hidden'); });
+$('cfgFechar').addEventListener('click', ()=> $('modalConfig').classList.add('hidden'));
+$('cfgSalvar').addEventListener('click', ()=>{
+  const t = $('cfgToken').value.trim();
+  if(!t){ toast('Cole a chave antes de salvar.'); return; }
+  safeSet('boletim_gh_token', t);
+  safeRemove('boletim_envio_erro');
+  $('modalConfig').classList.add('hidden');
+  toast('Envio automático ativado ✅', 2500);
+  processarFila();
+});
+$('cfgTestar').addEventListener('click', async ()=>{
+  const t = $('cfgToken').value.trim();
+  if(!t){ toast('Cole a chave primeiro.'); return; }
+  toast('Testando conexão...', 1200);
+  try{
+    const r = await fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo, {headers:{'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'}, cache:'no-store'});
+    toast(r.ok ? 'Conexão OK ✅ Agora toque em Salvar.' : 'Chave inválida ou sem acesso ao arquivo (erro '+r.status+').', 3500);
+  }catch(e){ toast('Sem internet para testar agora.', 3000); }
+});
+$('cfgRemover').addEventListener('click', ()=>{
+  if(!confirm('Desativar o envio automático neste celular?')) return;
+  safeRemove('boletim_gh_token');
+  $('cfgToken').value='';
+  toast('Envio automático desativado.');
+  atualizarStatusEnvio();
+});
+$('cfgEnviarPend').addEventListener('click', async ()=>{
+  if(!getToken()){ toast('Configure a chave primeiro.'); return; }
+  if(!navigator.onLine){ toast('Sem internet agora. O app envia sozinho quando o sinal voltar.', 3500); return; }
+  await processarFila();
+  let n=0; try{ n=(await filaChaves()).length; }catch(e){}
+  toast(n ? 'Ainda há '+n+' RDO(s) pendente(s). Tente de novo mais tarde.' : 'Tudo enviado ✅', 3000);
+});
 
 })();
 </script>
